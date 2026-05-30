@@ -11,48 +11,111 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   
   const [stats, setStats] = useState({ projects: 0, exp: 0, tech: 0, clients: 0 });
+  const [activeSection, setActiveSection] = useState('hero');
 
-  // Écriture dynamique (ne s'enclenche que si l'intro est terminée pour optimiser les perfs)
+  // 1. Gestion des Observers, du Scroll et de la Machine à écrire
   useEffect(() => {
     if (isIntroActive) return;
 
-    const roles = [
-      'Développeur Frontend 💻',
-      'Développeur Fullstack 🚀',
-      'UI / UX Enthusiast 🎨',
-      'Passionné d\'Applications Web ⚡'
-    ];
-    let roleIndex = 0;
-    let charIndex = 0;
+    // --- ANIMATION TYPEWRITER (Machine à écrire) ---
+    const words = ["Développeur Fullstack", "Architecte Logiciel", "Passionné .NET & React"];
+    let wordIdx = 0;
+    let charIdx = 0;
     let isDeleting = false;
     let timeoutId: ReturnType<typeof setTimeout>;
 
-    const handleTyping = () => {
-      const currentRole = roles[roleIndex];
-      
+    const typeEffect = () => {
+      const currentWord = words[wordIdx];
       if (!isDeleting) {
-        setTypedText(currentRole.slice(0, charIndex++));
-        if (charIndex > currentRole.length) {
+        setTypedText(currentWord.substring(0, charIdx + 1));
+        charIdx++;
+        if (charIdx === currentWord.length) {
           isDeleting = true;
-          timeoutId = setTimeout(handleTyping, 1400);
+          timeoutId = setTimeout(typeEffect, 1500); // Pause quand le mot est complet
           return;
         }
       } else {
-        setTypedText(currentRole.slice(0, charIndex--));
-        if (charIndex < 0) {
+        setTypedText(currentWord.substring(0, charIdx - 1));
+        charIdx--;
+        if (charIdx === 0) {
           isDeleting = false;
-          roleIndex = (roleIndex + 1) % roles.length;
-          charIndex = 0;
+          wordIdx = (wordIdx + 1) % words.length;
         }
       }
-      timeoutId = setTimeout(handleTyping, isDeleting ? 45 : 80);
+      timeoutId = setTimeout(typeEffect, isDeleting ? 40 : 80);
+    };
+    
+    typeEffect(); // Lancement de la machine à écrire
+
+    // --- GESTION DU NAVBAR SCROLL ---
+    const handleScroll = () => {
+      setIsNavbarScrolled(window.scrollY > 60);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+
+    // --- OBSERVER : APPARITION AU SCROLL (.reveal) ---
+    const revealElements = document.querySelectorAll('.reveal');
+    const revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, { threshold: 0.1 });
+    revealElements.forEach(el => revealObserver.observe(el));
+
+    // --- OBSERVER : DÉTECTION ANCRE ACTIVE (Soulignement Navbar) ---
+    const sections = ['hero', 'about', 'skills', 'projects', 'contact'];
+    const sectionObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          setActiveSection(entry.target.id);
+        }
+      });
+    }, { rootMargin: '-30% 0px -60% 0px' });
+
+    sections.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) sectionObserver.observe(el);
+    });
+
+    // --- OBSERVER : ANIMATION DES COMPTEURS (Stats) ---
+    const statsElement = statsSectionRef.current;
+    const animateCount = (target: number, key: 'projects' | 'exp' | 'tech' | 'clients') => {
+      let current = 0;
+      const step = Math.ceil(target / 30);
+      const interval = setInterval(() => {
+        current = Math.min(current + step, target);
+        setStats(prev => ({ ...prev, [key]: current }));
+        if (current >= target) clearInterval(interval);
+      }, 50);
     };
 
-    handleTyping();
-    return () => clearTimeout(timeoutId);
+    const statsObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          animateCount(12, 'projects');
+          animateCount(2, 'exp');
+          animateCount(15, 'tech');
+          animateCount(8, 'clients');
+          statsObserver.disconnect();
+        }
+      });
+    }, { threshold: 0.2 });
+
+    if (statsElement) statsObserver.observe(statsElement);
+
+    // Nettoyage complet à la désactivation
+    return () => {
+      clearTimeout(timeoutId);
+      window.removeEventListener('scroll', handleScroll);
+      revealObserver.disconnect();
+      sectionObserver.disconnect();
+      statsObserver.disconnect();
+    };
   }, [isIntroActive]);
 
-  // Fond Étoilé
+  // 2. Fond Étoilé Interactive (Canvas)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -106,57 +169,6 @@ export default function App() {
     };
   }, []);
 
-  // Observers & Scroll
-  useEffect(() => {
-    if (isIntroActive) return; // Bloque le défilement et les animations des stats pendant l'intro
-
-    const handleScroll = () => {
-      setIsNavbarScrolled(window.scrollY > 60);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-
-    const revealElements = document.querySelectorAll('.reveal');
-    const revealObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-        }
-      });
-    }, { threshold: 0.1 });
-    revealElements.forEach(el => revealObserver.observe(el));
-
-    const statsElement = statsSectionRef.current;
-    const animateCount = (target: number, key: 'projects' | 'exp' | 'tech' | 'clients') => {
-      let current = 0;
-      const step = Math.ceil(target / 30);
-      const interval = setInterval(() => {
-        current = Math.min(current + step, target);
-        setStats(prev => ({ ...prev, [key]: current }));
-        if (current >= target) clearInterval(interval);
-      }, 50);
-    };
-
-    const statsObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          animateCount(12, 'projects');
-          animateCount(2, 'exp');
-          animateCount(15, 'tech');
-          animateCount(8, 'clients');
-          statsObserver.disconnect();
-        }
-      });
-    }, { threshold: 0.2 });
-
-    if (statsElement) statsObserver.observe(statsElement);
-
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      revealObserver.disconnect();
-      statsObserver.disconnect();
-    };
-  }, [isIntroActive]);
-
   return (
     <div className={`portfolio-app text-left text-[#e2d9f3] bg-[#030014] min-h-screen font-sans antialiased box-border selection:bg-pink-500 selection:text-white ${isIntroActive ? 'overflow-hidden h-screen' : ''}`}>
       <style>{`
@@ -164,12 +176,31 @@ export default function App() {
           --pink-signature: #ff0055;
           --pink-glow: rgba(255, 0, 85, 0.25);
         }
+        
+        .nav-link-dragon {
+          color: #e2d9f3;
+          background: linear-gradient(90deg, #e2d9f3 0%, #ff0055 50%, #e2d9f3 100%);
+          background-size: 200% auto;
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          transition: all 0.4s ease;
+        }
+
+        .nav-link-dragon:hover {
+          animation: waveRed 1.2s ease-in-out infinite alternate;
+          text-shadow: 0 0 10px rgba(255, 0, 85, 0.4);
+        }
+
+        @keyframes waveRed {
+          0% { background-position: 0% center; }
+          100% { background-position: 200% center; }
+        }
+        
         html { scroll-behavior: smooth; }
         .reveal { opacity: 0; transform: translateY(30px); transition: opacity .8s ease, transform .8s ease; }
         .reveal.visible { opacity: 1; transform: translateY(0); }
         @keyframes floatGlow { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(25px, -20px) scale(1.08); } }
         
-        /* Animation CSS pour les nuages en arrière-plan de l'intro */
         @keyframes drift {
           from { transform: translateX(0); }
           to { transform: translateX(-50%); }
@@ -184,20 +215,17 @@ export default function App() {
       {/* Fond canvas */}
       <canvas ref={canvasRef} className="fixed inset-0 z-0 pointer-events-none" />
 
-      {/* Dragon Scrollbar (Prend en compte l'état isIntroActive) */}
+      {/* Dragon Scrollbar */}
       <DragonScrollbar isIntroActive={isIntroActive} />
 
       {/* ══ ÉCRAN D'INTRO / LANDING CINÉMATIQUE ══ */}
       {isIntroActive && (
         <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#030014]/80 backdrop-blur-2xl transition-all duration-1000 ease-out">
-          
-          {/* Effet d'ambiance de Nuages/Brume mystique en arrière-plan */}
           <div className="absolute inset-0 pointer-events-none opacity-40 overflow-hidden">
             <div className="cloud-bg absolute w-[200%] h-[200%] top-[-50%] left-0 bg-[url('https://www.transparenttextures.com/patterns/asfalt-dark.png')]" />
           </div>
 
-          {/* Contenu textuel */}
-          <div className="relative z-10 text-center px-4 max-w-2xl animate-fade-in">
+          <div className="relative z-10 text-center px-4 max-w-2xl">
             <h2 className="text-xs tracking-[0.4em] text-[#ff0055] uppercase font-bold mb-4 drop-shadow-[0_0_12px_rgba(255,0,85,0.5)]">
               Système Initialisé
             </h2>
@@ -205,7 +233,6 @@ export default function App() {
               Bienvenue sur le portfolio de <span className="bg-gradient-to-r from-white via-[#ff0055] to-[#7c3aed] bg-clip-text text-transparent">Aldragon</span>
             </h1>
             
-            {/* Bouton d'entrée pour déclencher la cinématique */}
             <button 
               onClick={() => setIsIntroActive(false)}
               className="group relative px-8 py-4 rounded-xl bg-[#0d0620] border border-[#1e1035] text-white font-semibold text-sm tracking-widest uppercase transition-all duration-300 hover:border-[#ff0055] hover:shadow-[0_0_25px_rgba(255,0,85,0.3)] hover:-translate-y-0.5 overflow-hidden"
@@ -217,20 +244,37 @@ export default function App() {
         </div>
       )}
 
-      {/* Le reste de ton portfolio est emballé dans un div qui se floute si l'intro est active */}
-      <div className={`transition-all duration-1000 ease-out ${isIntroActive ? 'blur-md scale-95 opacity-50 pointer-events-none' : 'blur-0 scale-100 opacity-100'}`}>
-
-        {/* ══ NAVIGATION ══ */}
-        <nav className={`fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 md:px-16 py-5 transition-all duration-300 ${isNavbarScrolled ? 'bg-[#030014cc] backdrop-blur-xl border-b border-[#1e1035]' : 'bg-gradient-to-b from-[#030014ee] to-transparent'}`}>
-          <a href="#hero" className="font-extrabold text-2xl bg-gradient-to-r from-white via-[#ff0055] to-[#06b6d4] bg-clip-text text-transparent no-underline">AL.</a>
-          <ul className="hidden md:flex gap-9 list-none m-0 p-0">
-            {['About', 'Skills', 'Projects', 'Contact'].map((item) => (
-              <li key={item}>
-                <a href={`#${item.toLowerCase()}`} className="text-[#8b7aa8] text-sm font-medium tracking-wide no-underline hover:text-white transition-colors duration-200">{item}</a>
+      {/* ══ NAVIGATION FIXED ══ */}
+      <nav className={`fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 md:px-16 py-5 transition-all duration-300 ${
+        isNavbarScrolled 
+          ? 'bg-[#030014]/80 backdrop-blur-md border-b border-[#1e1035] shadow-[0_10px_30px_-10px_rgba(3,0,20,0.7)]' 
+          : 'bg-transparent'
+      }`}>
+        <a href="#hero" className="font-extrabold text-2xl tracking-wider bg-gradient-to-r from-white via-[#ff0055] to-white bg-[length:200%_auto] animate-pulse bg-clip-text text-transparent no-underline">
+          ALDRAGON.
+        </a>
+        <ul className="hidden md:flex gap-9 list-none m-0 p-0">
+          {['About', 'Skills', 'Projects', 'Contact'].map((item) => {
+            const isCurrent = activeSection === item.toLowerCase();
+            return (
+              <li key={item} className="relative py-1">
+                <a 
+                  href={`#${item.toLowerCase()}`} 
+                  className="nav-link-dragon text-sm font-semibold tracking-widest no-underline uppercase"
+                >
+                  {item}
+                </a>
+                <span className={`absolute bottom-0 left-0 h-[2px] bg-[#ff0055] transition-all duration-300 ${
+                  isCurrent ? 'w-full opacity-100 shadow-[0_0_8px_#ff0055]' : 'w-0 opacity-0'
+                }`} />
               </li>
-            ))}
-          </ul>
-        </nav>
+            );
+          })}
+        </ul>
+      </nav>
+
+      {/* Wrapper principal flouté pendant l'intro */}
+      <div className={`transition-all duration-1000 ease-out ${isIntroActive ? 'blur-md scale-95 opacity-50 pointer-events-none' : 'blur-0 scale-100 opacity-100'}`}>
 
         {/* ══ HERO SECTION ══ */}
         <section id="hero" className="min-h-screen relative z-10 flex items-center px-6 md:px-16">
@@ -242,7 +286,7 @@ export default function App() {
               Bonjour, je suis
             </div>
             <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight mb-4 text-white">
-              <span className="bg-gradient-to-r from-white via-[#e2d9f3] to-[#ff0055] bg-clip-text text-transparent">Al</span>
+              <span className="bg-gradient-to-r from-white via-[#e2d9f3] to-[#ff0055] bg-clip-text text-transparent">ALDRAGON</span>
             </h1>
             <div className="text-xl md:text-3xl font-semibold text-[#8b7aa8] mb-6 h-9">
               <span className="text-[#ff0055]">{typedText}</span>
@@ -264,11 +308,16 @@ export default function App() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-16 items-center text-left">
               
               <div className="reveal">
-                <div className="relative w-full max-w-[360px] aspect-square rounded-2xl overflow-hidden border border-[#1e1035] bg-[#0d0620] flex flex-col items-center justify-center gap-3 text-[#8b7aa8] text-sm">
-                  <div className="w-16 h-16 rounded-full bg-[#1e1035] flex items-center justify-center opacity-70">
-                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
-                  </div>
-                  <span>Aldragon</span>
+                <div className="relative w-full max-w-[360px] aspect-square rounded-2xl overflow-hidden border border-[#1e1035] bg-[#0d0620] group hover:border-[#ff0055] transition-all duration-300 shadow-[0_0_30px_rgba(3,0,20,0.5)] hover:shadow-[0_0_25px_rgba(255,0,85,0.2)]">
+                  <img 
+                    src="sske.jpg" 
+                    alt="Aldragon - Version Anime" 
+                    className="w-full h-full object-cover object-center scale-100 group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#030014] via-transparent to-transparent opacity-80 pointer-events-none" />
+                  <span className="absolute bottom-4 left-5 text-sm font-semibold text-white tracking-wider bg-[#030014]/40 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-[#1e1035] group-hover:border-[#ff0055] transition-colors duration-300">
+                    Aldragon
+                  </span>
                 </div>
                 
                 <div ref={statsSectionRef} className="grid grid-cols-2 gap-4 mt-8">
@@ -413,32 +462,86 @@ export default function App() {
         </section>
 
         {/* ══ CONTACT SECTION ══ */}
-        <section id="contact" className="relative z-10 bg-[#07031a] py-24">
+        <section id="contact" className="relative z-10 bg-gradient-to-b from-[#030014] to-[#07031a] py-24">
           <div className="max-w-[1100px] mx-auto px-6 md:px-16 text-left">
             <div className="reveal mb-12">
-              <div className="text-xs tracking-[0.2em] text-[#ff0055] uppercase font-semibold mb-3 flex items-center gap-2.5"><span className="inline-block w-6 h-[1px] bg-[#ff0055]"></span>Contact</div>
-              <h2 className="text-3xl md:text-4xl font-extrabold text-white mb-4">Travaillons Ensemble</h2>
+              <div className="text-xs tracking-[0.2em] text-[#ff0055] uppercase font-semibold mb-3 flex items-center gap-2.5">
+                <span className="inline-block w-6 h-[1px] bg-[#ff0055]"></span>Contact
+              </div>
+              <h2 className="text-3xl md:text-5xl font-extrabold text-white mb-4 tracking-tight">Travaillons Ensemble</h2>
               <div className="w-16 h-[3px] bg-gradient-to-r from-[#7c3aed] to-[#ff0055] rounded-sm" />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-16 items-start">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-12 md:gap-16 items-start">
               <div className="reveal space-y-6">
-                <p className="text-sm md:text-base leading-relaxed text-[#8b7aa8]">
-                  Un projet en tête, besoin d'une architecture backend robuste ou d'une interface web soignée ? Écris-moi ! Je réponds généralement sous 24 heures.
+                <p className="text-sm md:text-base leading-relaxed text-[#8b7aa8] mb-8">
+                  Un projet en tête, une idée à développer ou besoin d'une architecture backend robuste ? 
+                  N'hésite pas à me laisser un message. Je reste disponible pour des projets innovants et des défis techniques stimulants.
                 </p>
+
+                <div className="space-y-4">
+                  <div className="flex items-center gap-4 p-4 rounded-xl bg-[#0d0620] border border-[#1e1035] hover:border-[#ff0055]/50 transition-colors">
+                    <div className="w-10 h-10 rounded-lg bg-[#1e1035] flex items-center justify-center text-[#ff0055]">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                    </div>
+                    <div>
+                      <div className="text-xs text-[#8b7aa8] font-medium">Email</div>
+                      <a href="mailto:alhafidtchagnao33@gmail.com" className="text-sm font-semibold text-white hover:text-[#ff0055] transition-colors no-underline">alhafidtchagnao33@gmail.com</a>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-4 p-4 rounded-xl bg-[#0d0620] border border-[#1e1035]">
+                    <div className="w-10 h-10 rounded-lg bg-[#1e1035] flex items-center justify-center text-[#ff0055]">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                    </div>
+                    <div>
+                      <div className="text-xs text-[#8b7aa8] font-medium">Localisation</div>
+                      <div className="text-sm font-semibold text-white">Lomé, Togo</div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-4 p-4 rounded-xl bg-[#0d0620] border border-[#1e1035]">
+                    <div className="w-10 h-10 rounded-lg bg-[#1e1035] flex items-center justify-center text-green-400 animate-pulse">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </div>
+                    <div>
+                      <div className="text-xs text-[#8b7aa8] font-medium">Disponibilité</div>
+                      <div className="text-sm font-semibold text-white">Disponible dès maintenant</div>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div className="reveal md:delay-150 space-y-4">
-                {['Nom', 'Email', 'Sujet'].map((field) => (
-                  <div key={field} className="flex flex-col gap-1.5">
-                    <label className="text-xs text-[#8b7aa8] font-medium">{field}</label>
-                    <input type={field === 'Email' ? 'email' : 'text'} className="bg-[#0d0620] border border-[#1e1035] rounded-xl p-3.5 text-sm text-white outline-none focus:border-[#ff0055] transition-colors" placeholder={`Ton ${field.toLowerCase()}...`} />
-                  </div>
-                ))}
-                <button className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#7c3aed] to-[#ff0055] text-white font-medium text-sm transition-all hover:opacity-90">
+              <form 
+                action="https://api.web3forms.com/submit" 
+                method="POST"
+                className="reveal md:delay-150 bg-[#0d0620] border border-[#1e1035] p-6 md:p-8 rounded-2xl space-y-4 shadow-xl"
+              >
+                <input type="hidden" name="access_key" value="811a0d47-47dd-4b34-b480-7a25728c6511" />
+                <input type="hidden" name="subject" value="Nouveau message de ton Portfolio Aldragon !" />
+                <input type="hidden" name="from_name" value="Portfolio Aldragon" />
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs text-[#8b7aa8] font-semibold uppercase tracking-wider">Nom</label>
+                  <input type="text" name="name" required className="w-full bg-[#030014] border border-[#1e1035] rounded-xl p-3.5 text-sm text-white outline-none focus:border-[#ff0055] transition-colors" placeholder="Ton nom..." />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs text-[#8b7aa8] font-semibold uppercase tracking-wider">Email</label>
+                  <input type="email" name="email" required className="w-full bg-[#030014] border border-[#1e1035] rounded-xl p-3.5 text-sm text-white outline-none focus:border-[#ff0055] transition-colors" placeholder="ton@email.com" />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs text-[#8b7aa8] font-semibold uppercase tracking-wider">Sujet</label>
+                  <input type="text" name="subject_custom" required className="w-full bg-[#030014] border border-[#1e1035] rounded-xl p-3.5 text-sm text-white outline-none focus:border-[#ff0055] transition-colors" placeholder="De quoi s'agit-il ?" />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs text-[#8b7aa8] font-semibold uppercase tracking-wider">Message</label>
+                  <textarea name="message" rows={4} required className="w-full bg-[#030014] border border-[#1e1035] rounded-xl p-3.5 text-sm text-white outline-none focus:border-[#ff0055] transition-colors resize-none" placeholder="Décris ton projet ou ta question..." />
+                </div>
+                
+                <button type="submit" className="w-full py-4 rounded-xl bg-gradient-to-r from-[#7c3aed] to-[#ff0055] text-white font-bold text-sm uppercase tracking-widest transition-all hover:shadow-[0_0_20px_rgba(255,0,85,0.4)] hover:-translate-y-0.5 active:translate-y-0">
                   Envoyer le message
                 </button>
-              </div>
+              </form>
             </div>
           </div>
         </section>
