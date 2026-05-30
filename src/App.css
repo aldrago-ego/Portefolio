@@ -1,0 +1,10 @@
+/* Masquer la scrollbar par défaut sur Chrome, Safari et Opera */
+::-webkit-scrollbar {
+  display: none;
+}
+
+/* Masquer la scrollbar pour Firefox et IE */
+html {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE et Edge */
+}
